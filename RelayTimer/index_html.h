@@ -94,6 +94,10 @@ body.dirty .app{padding-bottom:calc(env(safe-area-inset-bottom) + 175px)}
 .power{width:64px;height:64px;border-radius:50%;flex:none;display:grid;place-items:center;background:#eef6ff;color:var(--ink3);
   transition:all .35s;box-shadow:inset 0 0 0 1px var(--line)}
 .power svg{width:28px;height:28px}
+button.power{cursor:pointer;padding:0}
+button.power:active{transform:scale(.92)}
+button.power:focus-visible{outline:3px solid rgba(47,140,255,.45);outline-offset:3px}
+button.power.busy{opacity:.6;pointer-events:none}
 .relay.is-on .power{background:var(--grad);color:#fff;box-shadow:0 0 0 6px rgba(95,195,255,.22),0 12px 26px -8px rgba(47,140,255,.9)}
 .relay.is-on .power{animation:glow 2.6s ease-in-out infinite}
 @keyframes glow{50%{box-shadow:0 0 0 11px rgba(95,195,255,.12),0 12px 26px -8px rgba(47,140,255,.9)}}
@@ -527,7 +531,7 @@ function renderHome() {
     box.innerHTML = st.relays.map((_,r) => `
       <div class="card relay" id="rc${r}">
         <div class="head">
-          <div class="power"><svg><use href="#i-power"/></svg></div>
+          <button class="power" data-power="${r}"><svg><use href="#i-power"/></svg></button>
           <div class="grow"><h3></h3><div class="state"></div><div class="next"></div></div>
         </div>
         <div class="tl" data-tl></div>
@@ -535,16 +539,25 @@ function renderHome() {
         <div class="seg"></div>
       </div>`).join('');
     st.relays.forEach((rl,r) => seg(box.querySelector(`#rc${r} .seg`), ['Auto','Always on','Always off'], MODES.indexOf(rl.mode), i => setMode(r, MODES[i])));
+    // Power button: switch the relay to the opposite state right now. That is
+    // a manual hold (Always on / Always off) until Auto is chosen again.
+    box.querySelectorAll('[data-power]').forEach(b => b.onclick = async () => {
+      const r = +b.dataset.power, turnOn = !st.relays[r].on;
+      b.classList.add('busy');
+      await setMode(r, turnOn ? 'on' : 'off', `${st.relays[r].name} ${turnOn ? 'ON' : 'OFF'} · Auto resumes schedule`);
+      b.classList.remove('busy');
+    });
   }
   const n = devNow();
   st.relays.forEach((rl,r) => {
     const c = $('rc'+r);
     c.classList.toggle('is-on', rl.on);
     c.querySelector('h3').textContent = rl.name;
+    c.querySelector('[data-power]').setAttribute('aria-label', `Turn ${rl.name} ${rl.on ? 'off' : 'on'}`);
     c.querySelector('.state').textContent = rl.on ? '● ON' : '○ OFF';
     let txt;
-    if (rl.mode === 'on') txt = 'Manual: held on';
-    else if (rl.mode === 'off') txt = 'Manual: held off';
+    if (rl.mode === 'on') txt = 'Held on · tap Auto for schedule';
+    else if (rl.mode === 'off') txt = 'Held off · tap Auto for schedule';
     else if (!st.timeValid) txt = 'Waiting for clock';
     else { const nc = nextChange(r); txt = nc ? `Turns ${nc.on ? 'on' : 'off'} ${whenText(nc)}` : 'No periods scheduled'; }
     c.querySelector('.next').textContent = txt;
@@ -553,8 +566,8 @@ function renderHome() {
     if (!sg.querySelectorAll('button')[mi].classList.contains('on')) seg(sg, ['Auto','Always on','Always off'], mi, i => setMode(r, MODES[i]));
   });
 }
-async function setMode(r, mode) {
-  try { st = await api('/api/relay', {relay:r, mode}); syncedAt = Date.now(); renderHome(); toast(`${st.relays[r].name}: ${mode === 'auto' ? 'following schedule' : 'held ' + mode}`); }
+async function setMode(r, mode, msg) {
+  try { st = await api('/api/relay', {relay:r, mode}); syncedAt = Date.now(); renderHome(); toast(msg || `${st.relays[r].name}: ${mode === 'auto' ? 'following schedule' : 'held ' + mode}`); }
   catch (e) { toast(e.message, true); }
 }
 
