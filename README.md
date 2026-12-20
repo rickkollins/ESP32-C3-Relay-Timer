@@ -1,15 +1,14 @@
-# RelayTimer — 7-day Wi-Fi timer for an ESP32-C3 2-relay module
+# PClub Door Timer — 7-day Wi-Fi timer for an ESP32-C3 2-relay module
 
-Firmware that turns an ESP32-C3 dual-relay board into a weekly timer switch. Two relays for 
-independent control of the front and rear door. Up to 50 events per day, which is plenty
-for the number of meetings we have on the schedule. The web interface is called 'PClub"
-The board serves its own phone-friendly web app (light-blue, glassy, bottom tab
-bar), so any iPhone or Android phone can set it up in a browser — no app to
-install.
+Firmware that turns an ESP32-C3 dual-relay board into a weekly timer switch
+for the **Front Door** and **Back Door**. Each relay has its own 7-day
+schedule with up to 50 on/off periods per day. The board serves its own
+phone-friendly web app, **PClub Door Timer**, so any iPhone or Android phone
+can set it up in a browser. There is no app to install.
 
 <p>
-<img src="docs/home.png" width="200"> <img src="docs/sched.png" width="200">
-<img src="docs/week.png" width="200"> <img src="docs/overview.png" width="200"> <img src="docs/settings.png" width="200">
+<img src="docs/home.png" width="180"> <img src="docs/sched.png" width="180">
+<img src="docs/week.png" width="180"> <img src="docs/overview.png" width="180"> <img src="docs/settings.png" width="180">
 </p>
 
 ## Features
@@ -47,25 +46,52 @@ router.
 ## Flash the ready-made firmware (easiest)
 
 No Arduino IDE needed. GitHub builds the firmware on every change and
-publishes it as the **latest** release of this repository.
+publishes it as the **latest** release of this repository:
+https://github.com/rickkollins/ESP32-C3-Relay-Timer/releases/tag/latest
 
-1. Download **RelayTimer-esp32c3-full.bin** from the
-   [latest release](https://github.com/rickkollins/ESP32-C3-Relay-Timer/releases/tag/latest).
-2. Plug the board in by USB.
-3. Flash it at address **0x0**, either:
-   - **In the browser** (Chrome or Edge on a computer): open
-     https://espressif.github.io/esptool-js/, click **Connect** and pick the
-     board's port, set **Flash Address** to `0x0`, choose the .bin file, and
-     click **Program**.
-   - **From a terminal:** `pip install esptool`, then
-     `esptool.py --chip esp32c3 write_flash 0x0 RelayTimer-esp32c3-full.bin`
+| File | Flash at | Use it for |
+|------|----------|------------|
+| `RelayTimer-esp32c3-full.bin` | `0x0` | A new board, or starting clean. **Erases** the saved schedule and settings. |
+| `RelayTimer-esp32c3-app.bin` | `0x10000` | Updating a board that already runs the timer. Keeps the schedule and settings. |
 
-   If the board isn't detected, hold **BOOT**, tap **RESET**, release
-   **BOOT**, and try again. Press **RESET** after flashing.
-4. Set the relay pins in the app under **Settings → Hardware** (see below).
+Never flash `app.bin` at `0x0`: it overwrites the startup code and the board
+won't start or show its hotspot (flash the full image to recover).
 
-The `-app.bin` file is the program alone (address `0x10000`), for updating a
-board that already runs RelayTimer.
+### First install
+
+1. Download **RelayTimer-esp32c3-full.bin** from the latest release.
+2. Plug the board into a computer by USB.
+3. In Chrome or Edge, open https://espressif.github.io/esptool-js/ and click
+   **Connect** (1), then pick the board's port. If it isn't listed, hold
+   **BOOT**, tap **RESET**, release **BOOT**, and try again.
+
+   <img src="docs/flash-connect.png" width="500">
+
+4. Once it says **Connected to device: ESP32-C3**, click **Erase Flash** (2)
+   and wait for it to finish.
+5. Set **Flash Address** to `0x0` (3), click **Choose File** and pick
+   `RelayTimer-esp32c3-full.bin` (4), then click **Program** (5). Use **only
+   this one row**: don't click Add File, because an extra row makes the
+   second write fail.
+
+   <img src="docs/flash-program.png" width="500">
+
+6. When it says the hash is verified, **unplug the board and plug it back
+   in**. Pressing RESET alone can leave it waiting in download mode.
+7. On your phone, look for the Wi-Fi network **RelayTimer-XXXX** (see
+   [Set it up from your phone](#set-it-up-from-your-phone)).
+
+From a terminal instead: `pip install esptool`, then
+`esptool --chip esp32c3 erase_flash` and
+`esptool --chip esp32c3 write_flash 0x0 RelayTimer-esp32c3-full.bin`.
+
+### Updating later
+
+Same steps, but skip **Erase Flash** (2), set the address (3) to
+**`0x10000`** and choose **RelayTimer-esp32c3-app.bin** (4)
+(`esptool --chip esp32c3 write_flash 0x10000 RelayTimer-esp32c3-app.bin`).
+Your schedule, names and Wi-Fi settings are kept. The firmware version is
+shown under **Settings → Device**.
 
 ## Relay pins
 
@@ -95,24 +121,98 @@ into `dist/`.
 
 The Serial Monitor (115200 baud) prints the hotspot name and password.
 
-## Use it from your phone
+## Set it up from your phone
 
-1. On your phone, join Wi-Fi **RelayTimer-XXXX** (password `relay1234` unless
-   you changed it). The app usually opens by itself; if not, browse to
-   **http://192.168.4.1**.
-2. The board has no battery-backed clock, so the app sets its clock from your
-   phone the first time it connects (you can also tap **Sync** at any time).
-3. The time zone defaults to **US Central** with daylight saving time on. To
-   change it, use **Settings → Time zone** (or **Use phone's zone**) and
-   **Save**.
-4. Build the schedule under **Schedule** and tap **Save**.
-5. *(Recommended)* Under **Settings → Home Wi-Fi**, scan, choose your network
-   and tap **Connect**. The timer then:
-   - keeps exact time from the internet (and recovers it after a power cut),
-   - can be reached on your home network at **http://relaytimer.local**
-     (Android may need the IP shown in Settings instead).
+### 1. Join the timer's hotspot
 
-   The hotspot stays on either way.
+On your phone, join Wi-Fi **RelayTimer-XXXX** (password `relay1234` unless
+you changed it). The app usually opens by itself; if not, browse to
+**http://192.168.4.1**.
+
+The board has no battery-backed clock, so the app sets its clock from your
+phone the first time it connects. The time and CST/CDT appear in the top
+right. If it says "Clock not set", tap **Sync**.
+
+### 2. Check the relays (Home)
+
+<img src="docs/home.png" width="240" align="right">
+
+Home shows each door, whether it is on, when it next switches, and a 24-hour
+timeline for today with a line at the current time.
+
+- **Auto** follows the schedule.
+- **Always on / Always off** hold the relay until you tap **Auto** again.
+- The round **power button** switches the door on or off right away. It holds
+  that state ("Held on · tap Auto for schedule") until you tap **Auto**.
+
+<br clear="right">
+
+<img src="docs/home-power.png" width="240">
+
+### 3. Build the schedule (Schedule)
+
+<img src="docs/sched.png" width="240" align="right">
+
+1. Pick **Front Door** or **Back Door** at the top, then a day. The number
+   under each day is how many periods it has.
+2. Tap **Add period**. It fills the next free gap; tap a time to change it
+   with the phone's time picker. A period whose off time is earlier than its
+   on time runs overnight (e.g. 11:30 PM → 12:00 AM).
+3. The trash icon on a period deletes it; the trash icon next to the day
+   name clears the whole day.
+
+<br clear="right">
+
+Changes stay on the phone until you tap **Save** in the bar at the bottom
+(**Discard** throws them away):
+
+<img src="docs/sched-save.png" width="240">
+
+**Repeat…** fills a day with a pattern, such as on for 5 minutes every 30
+minutes from 8:00 AM to 8:00 PM. **Copy** (the icon next to the day name)
+copies the day to other days (Weekdays, Weekend or All) and, optionally, to
+the other door.
+
+<img src="docs/sched-repeat.png" width="240"> <img src="docs/sched-copy.png" width="240">
+
+### 4. Check the week (Week and Overview)
+
+**Week** charts each door's 7 days with its total on-time. Tap a day to edit
+it.
+
+**Overview** shows the saved schedule. **Calendar** draws the week as a grid
+with hours down the side, the Front Door in blue on the left of each day and
+the Back Door in purple on the right, and a red line at the current time.
+**Day by day** lists every period for each door, including overnight
+carry-overs from the day before, outlines the ones that are on now, and
+totals the on-time.
+
+<img src="docs/week.png" width="240"> <img src="docs/overview.png" width="240"> <img src="docs/overview-days.png" width="240">
+
+### 5. Settings
+
+**Names and hardware.** Change the door names, the relay GPIO pins (default
+GPIO 5 and GPIO 6) and whether a relay switches on with a HIGH or LOW pin.
+See [Relay pins](#relay-pins).
+
+<img src="docs/settings-hardware.png" width="240">
+
+**Time.** The time zone defaults to **US Central** with daylight saving time
+on. Untick **Daylight saving time** to stay on standard time all year.
+**Timer clock now** shows whether the board is on CST or CDT. **Use phone's
+zone** picks your phone's zone, and **Sync clock from phone** sets the clock.
+Tap **Save time zone** after a change.
+
+<img src="docs/settings-time.png" width="240">
+
+**Home Wi-Fi (recommended).** Tap **Scan**, choose your network, enter its
+password and tap **Connect**. The timer then keeps exact time from the
+internet (and recovers it after a power cut), and you can reach it on your
+home network at **http://relaytimer.local** (Android may need the IP shown in
+Settings instead). The hotspot stays on either way. You can also change the
+hotspot password here.
+
+<img src="docs/settings-wifi.png" width="240"> <img src="docs/settings-scan.png" width="240">
 
 > **Power cuts without home Wi-Fi:** the clock is lost when power drops. Until
 > you open the app again (which re-syncs it), relays in **Auto** stay off.
@@ -156,13 +256,16 @@ python3 tools/mock_server.py
 | POST   | `/api/day?relay=0&day=1` | body `on-off,on-off,…` (text); replaces that relay's day |
 | POST   | `/api/relay`    | `{"relay":0,"mode":"auto"\|"on"\|"off"}` |
 | POST   | `/api/time`     | `{"epoch":1760000000}` sets the clock |
-| GET/POST | `/api/settings` | `names`, `tz`, `ssid`, `pass`, `apPass` |
+| GET/POST | `/api/settings` | `names`, `tz`, `ssid`, `pass`, `apPass`, `pins`, `activeHigh` |
 | GET    | `/api/scan`     | nearby Wi-Fi networks |
 
 ## Troubleshooting
 
-- **No RelayTimer Wi-Fi after flashing:** a solid red LED is normally just
-  power. To see what the board is doing, open
+- **No RelayTimer Wi-Fi after flashing:** first unplug the board and plug it
+  back in. If it's still missing, the usual cause is `app.bin` written at
+  `0x0`: click **Erase Flash**, then program `RelayTimer-esp32c3-full.bin`
+  at `0x0` as the only file, and unplug and replug again. A solid red LED is
+  normally just power. To see what the board is doing, open
   https://espressif.github.io/esptool-js/, use the **Console** section
   (baud 115200), connect, and press **RESET** on the board. RelayTimer prints
   its version, the reason for the last reset, and whether the hotspot
